@@ -892,52 +892,6 @@ function togglePasswordVisibility(e) {
     </div>
 </div>
 
-<!-- 6. MODAL BATCH JADWAL HARIAN -->
-<div id="modal-jadwal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl w-full max-w-lg p-6 space-y-4 shadow-2xl border border-slate-100 max-h-[90vh] flex flex-col">
-        <div class="flex justify-between items-center border-b pb-3 shrink-0">
-            <h3 id="modal-jadwal-title" class="font-bold text-sm text-slate-800">Input Jadwal Harian Kelas</h3>
-            <button onclick="closeModalJadwal()" class="text-slate-400 hover:text-slate-600 text-sm font-bold cursor-pointer">&times;</button>
-        </div>
-        
-        <div class="space-y-4 overflow-y-auto flex-1 pr-1">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
-                <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Nama Kelas</label>
-                    <select id="batch-jadwal-kelas" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Hari Pelajaran</label>
-                    <select id="batch-jadwal-hari" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        <option value="Senin">Senin</option>
-                        <option value="Selasa">Selasa</option>
-                        <option value="Rabu">Rabu</option>
-                        <option value="Kamis">Kamis</option>
-                        <option value="Jumat">Jumat</option>
-                        <option value="Sabtu">Sabtu</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="space-y-2.5">
-                <div class="flex justify-between items-center">
-                    <label class="text-xs font-bold text-slate-700 uppercase tracking-wider">Daftar Jam Mata Pelajaran</label>
-                    <button type="button" onclick="addBatchJamSlot()" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer">
-                        <i class="fa-solid fa-plus text-[10px]"></i> Tambah Jam Berikutnya
-                    </button>
-                </div>
-                <div id="batch-jadwal-slots-container" class="space-y-2.5"></div>
-            </div>
-        </div>
-
-        <div class="flex justify-end gap-2 pt-3 border-t shrink-0">
-            <button type="button" onclick="closeModalJadwal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">Batal</button>
-            <button type="button" onclick="handleSaveBatchJadwal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold cursor-pointer">Simpan Seluruh Jadwal</button>
-        </div>
-    </div>
-</div>
-
 <!-- ==================== MODAL AI ASSISTANT SIMANTAP ==================== -->
 <div id="modal-ai-assistant" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl w-full max-w-lg shadow-2xl border border-slate-100 flex flex-col h-[600px] max-h-[90vh] overflow-hidden">
