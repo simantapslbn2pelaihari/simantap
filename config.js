@@ -2,6 +2,29 @@
 // CONFIGURATIONS & HYBRID STORAGE CONNECTOR - SIMPATIK SLBN 2 PELAIHARI
 // ==========================================================================
 
+window.escapeHtml = function(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+};
+
+window.sanitizeUrl = function(url) {
+    if (!url || typeof url !== 'string') return '';
+    var trimmed = url.trim();
+    if (
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('http://') ||
+        trimmed.startsWith('data:application/pdf;base64,')
+    ) {
+        return trimmed;
+    }
+    return '';
+};
+
 // 1. Inisialisasi State Aplikasi Global
 window.appState = {
     currentUser: null,
@@ -16,6 +39,8 @@ window.appState = {
     presensi: [],
     presensiRecords: {},
     evaluations: [],
+    jadwalMaster: [],
+    notifications: [],
     ketunaanList: [
         "Tuna Netra", "Tuna Rungu", "Tuna Grahita", "Tuna Grahita Sedang",
         "Tuna Daksa", "Autis", "Down Syndrome", "Hiperaktif", "Kesulitan Belajar"
@@ -34,7 +59,6 @@ const firebaseConfig = {
   measurementId: "G-NHZLZGTSD0"
 };
 
-// Cegah Inisialisasi Ganda Firebase
 if (typeof firebase !== 'undefined' && !firebase.apps.length) {
     firebase.initializeApp(firebaseConfig);
 }
@@ -54,7 +78,7 @@ window.checkUserSession = function() {
             loginSection.style.display = 'none';
             loginSection.classList.add('hidden');
         }
-        
+
         if (mainDashboard) {
             mainDashboard.style.display = 'flex';
             mainDashboard.classList.remove('hidden');
@@ -62,12 +86,10 @@ window.checkUserSession = function() {
 
         if (nameElem) nameElem.textContent = window.appState.currentUser.nama || window.appState.currentUser.username;
         if (roleElem) roleElem.textContent = (window.appState.currentUser.role || 'ADMIN').toUpperCase();
-        
+
         if (typeof window.switchTab === 'function') {
             window.switchTab(null, window.currentActiveTab || 'presensi');
         }
-
-        console.log("✓ Sesi login aktif untuk:", window.appState.currentUser.username || window.appState.currentUser.nama);
     } else {
         if (loginSection) {
             loginSection.style.display = 'flex';
@@ -86,7 +108,9 @@ window.checkUserSession = function() {
 function updateLocalBackup() {
     try {
         localStorage.setItem('simpatik_backup_state', JSON.stringify(window.appState));
-    } catch(e) { console.error("Gagal backup lokal:", e); }
+    } catch (e) {
+        console.error("Gagal backup lokal:", e);
+    }
 }
 
 window.saveAppState = function() {
@@ -102,6 +126,8 @@ window.saveAppState = function() {
         presensi: window.appState.presensi || [],
         presensiRecords: window.appState.presensiRecords || {},
         evaluations: window.appState.evaluations || [],
+        jadwalMaster: window.appState.jadwalMaster || [],
+        notifications: window.appState.notifications || [],
         ketunaanList: window.appState.ketunaanList || []
     };
 
@@ -130,7 +156,7 @@ window.saveJournalsData = function() {
 window.loadAppState = function(callback) {
     var savedSession = localStorage.getItem('sispko_session_user');
     if (savedSession) {
-        try { window.appState.currentUser = JSON.parse(savedSession); } catch(e) {}
+        try { window.appState.currentUser = JSON.parse(savedSession); } catch (e) {}
     }
 
     var localBackup = localStorage.getItem('simpatik_backup_state');
@@ -145,8 +171,10 @@ window.loadAppState = function(callback) {
             if (parsedLocal.presensi) window.appState.presensi = parsedLocal.presensi;
             if (parsedLocal.presensiRecords) window.appState.presensiRecords = parsedLocal.presensiRecords;
             if (parsedLocal.evaluations) window.appState.evaluations = parsedLocal.evaluations;
+            if (parsedLocal.jadwalMaster) window.appState.jadwalMaster = parsedLocal.jadwalMaster;
+            if (parsedLocal.notifications) window.appState.notifications = parsedLocal.notifications;
             if (parsedLocal.ketunaanList) window.appState.ketunaanList = parsedLocal.ketunaanList;
-        } catch(e) {}
+        } catch (e) {}
     }
 
     if (typeof firebase === 'undefined' || !firebase.apps.length) {
@@ -167,8 +195,10 @@ window.loadAppState = function(callback) {
                 window.appState.presensi = data.presensi || [];
                 window.appState.presensiRecords = data.presensiRecords || {};
                 window.appState.evaluations = data.evaluations || [];
+                window.appState.jadwalMaster = data.jadwalMaster || window.appState.jadwalMaster || [];
+                window.appState.notifications = data.notifications || window.appState.notifications || [];
                 window.appState.ketunaanList = data.ketunaanList || window.appState.ketunaanList;
-                
+
                 updateLocalBackup();
             } else {
                 window.saveAppState();
@@ -189,6 +219,7 @@ function triggerUIRender() {
     if (typeof renderAllMasterData === 'function') renderAllMasterData();
     if (typeof renderJurnalList === 'function') renderJurnalList();
     if (typeof renderPresensiForm === 'function') renderPresensiForm();
+    if (typeof renderNotificationsUI === 'function') renderNotificationsUI();
 }
 
 document.addEventListener('DOMContentLoaded', function() {
