@@ -156,7 +156,6 @@ window.renderAllMasterData = function() {
     if (typeof renderMasterKetunaan === 'function') renderMasterKetunaan();
     if (typeof renderMasterSiswa === 'function') renderMasterSiswa();
     if (typeof renderMasterSubjects === 'function') renderMasterSubjects();
-    if (typeof renderMasterJadwal === 'function') renderMasterJadwal();
 };
 
 window.renderPresensiForm = function() {
