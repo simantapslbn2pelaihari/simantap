@@ -39,7 +39,6 @@ window.appState = {
     presensi: [],
     presensiRecords: {},
     evaluations: [],
-    jadwalMaster: [],
     notifications: [],
     ketunaanList: [
         "Tuna Netra", "Tuna Rungu", "Tuna Grahita", "Tuna Grahita Sedang",
@@ -126,7 +125,6 @@ window.saveAppState = function() {
         presensi: window.appState.presensi || [],
         presensiRecords: window.appState.presensiRecords || {},
         evaluations: window.appState.evaluations || [],
-        jadwalMaster: window.appState.jadwalMaster || [],
         notifications: window.appState.notifications || [],
         ketunaanList: window.appState.ketunaanList || []
     };
@@ -171,7 +169,6 @@ window.loadAppState = function(callback) {
             if (parsedLocal.presensi) window.appState.presensi = parsedLocal.presensi;
             if (parsedLocal.presensiRecords) window.appState.presensiRecords = parsedLocal.presensiRecords;
             if (parsedLocal.evaluations) window.appState.evaluations = parsedLocal.evaluations;
-            if (parsedLocal.jadwalMaster) window.appState.jadwalMaster = parsedLocal.jadwalMaster;
             if (parsedLocal.notifications) window.appState.notifications = parsedLocal.notifications;
             if (parsedLocal.ketunaanList) window.appState.ketunaanList = parsedLocal.ketunaanList;
         } catch (e) {}
@@ -195,7 +192,6 @@ window.loadAppState = function(callback) {
                 window.appState.presensi = data.presensi || [];
                 window.appState.presensiRecords = data.presensiRecords || {};
                 window.appState.evaluations = data.evaluations || [];
-                window.appState.jadwalMaster = data.jadwalMaster || window.appState.jadwalMaster || [];
                 window.appState.notifications = data.notifications || window.appState.notifications || [];
                 window.appState.ketunaanList = data.ketunaanList || window.appState.ketunaanList;
 
