@@ -1,44 +1,88 @@
-body { 
-    font-family: 'Inter', sans-serif; 
+/* ==========================================================================
+   SIMANTAP SLBN 2 PELAIHARI - TABLET & RESPONSIVE STYLESHEET
+   ========================================================================== */
+
+:root {
+  --touch-min: 42px;
 }
 
-.custom-scrollbar::-webkit-scrollbar { 
-    width: 6px; 
-    height: 6px; 
-}
-.custom-scrollbar::-webkit-scrollbar-track { 
-    background: #f1f5f9; 
-}
-.custom-scrollbar::-webkit-scrollbar-thumb { 
-    background: #cbd5e1; 
-    border-radius: 4px; 
-}
-.custom-scrollbar::-webkit-scrollbar-thumb:hover { 
-    background: #94a3b8; 
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: rgba(79, 70, 229, 0.15);
 }
 
+/* Scrollbar halus untuk tablet & desktop */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(148, 163, 184, 0.12);
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.45);
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(71, 85, 105, 0.7);
+}
+
+/* Container tabel responsif nyaman untuk sentuhan jari */
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+/* Area sentuh nyaman di layar tablet */
+@media (max-width: 1024px) {
+  #screen-app button,
+  #screen-app a[role="button"],
+  #screen-app input[type="date"],
+  #screen-app input[type="text"],
+  #screen-app input[type="url"],
+  #screen-app select {
+    min-height: var(--touch-min);
+  }
+
+  /* Tombol status presensi H / S / I / A lebih lega ditekan jari */
+  .status-container button {
+    min-width: 40px;
+    min-height: 38px;
+    font-size: 12px;
+  }
+
+  /* Navigasi sidebar lebih lega di layar tablet */
+  #sidebar-nav .tab-btn {
+    min-height: 46px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+}
+
+/* Perapihan sel tabel agar tidak menumpuk rapat */
+table th,
+table td {
+  vertical-align: middle;
+}
+
+/* Mode cetak laporan */
 @media print {
-    .no-print { 
-        display: none !important; 
-    }
-    .print-only { 
-        display: block !important; 
-    }
-    body { 
-        background: white !important; 
-        color: black !important; 
-    }
-    .print-container { 
-        width: 100% !important; 
-        margin: 0 !important; 
-        padding: 0 !important; 
-        box-shadow: none !important; 
-    }
-    .print-break-inside-avoid { 
-        break-inside: avoid; 
-    }
-}
+  .no-print {
+    display: none !important;
+  }
 
-.print-only { 
-    display: none; 
+  body {
+    background: #ffffff !important;
+  }
+
+  .print-container {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
 }
