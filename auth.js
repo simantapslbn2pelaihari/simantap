@@ -2,7 +2,7 @@
 // Modul Autentikasi, Sesi, & Role Access Control - SIMANTAP SLBN 2 PELAIHARI
 // ==========================================================================
 
-function esc(val) {
+function escAuth(val) {
     return typeof window.escapeHtml === 'function' ? window.escapeHtml(val) : String(val || '');
 }
 
@@ -182,11 +182,40 @@ function applyRoleAccessControl() {
     }
 }
 
+// Mengambil daftar mapel yang belum memiliki guru mapel pengampu
+function getMapelTanpaGuruMapel(subjects, users) {
+    var assignedSet = {};
+    (users || []).forEach(function(u) {
+        if (!u) return;
+        var r = String(u.role || '').toLowerCase();
+        if (r === 'gurumapel' || r === 'guru mapel') {
+            var raw = String(u.mapelAmpuan || '').trim();
+            if (raw && raw.toUpperCase() !== 'ALL') {
+                raw.split(',').forEach(function(item) {
+                    var clean = item.trim().toLowerCase();
+                    if (clean) assignedSet[clean] = true;
+                });
+            }
+        }
+    });
+
+    var unassigned = (subjects || []).filter(function(s) {
+        if (!s) return false;
+        var sId = String(s.id || '').trim().toLowerCase();
+        var sName = String(s.name || s.nama || '').trim().toLowerCase();
+        var isAssigned = Boolean(assignedSet[sId] || assignedSet[sName]);
+        return !isAssigned;
+    });
+
+    return unassigned.length > 0 ? unassigned : (subjects || []);
+}
+
 window.populateDropdowns = function() {
     var user = (window.appState && window.appState.currentUser) ? window.appState.currentUser : { role: 'admin' };
     var role = (user.role || '').toLowerCase();
     var classes = (window.appState && window.appState.classes) ? window.appState.classes : [];
     var subjects = (window.appState && window.appState.subjects) ? window.appState.subjects : [];
+    var usersList = (window.appState && window.appState.users) ? window.appState.users : [];
 
     var userKelasArr = [];
     if (user.kelasAmpuan && user.kelasAmpuan !== 'ALL') {
@@ -198,6 +227,9 @@ window.populateDropdowns = function() {
         userMapelArr = String(user.mapelAmpuan).split(',').map(function(s) { return s.trim().toLowerCase(); });
     }
 
+    // Penyaringan kelas:
+    // - Admin, Kepsek, & Guru Mapel: semua kelas
+    // - Wali Kelas: kelas ampuan saja
     var allowedClasses = classes.filter(function(c) {
         if (role === 'admin' || role === 'kepsek' || role === 'kepala sekolah' || role === 'gurumapel' || role === 'guru mapel' || !user.kelasAmpuan || user.kelasAmpuan === 'ALL') {
             return true;
@@ -209,8 +241,21 @@ window.populateDropdowns = function() {
         });
     });
 
+    // Penyaringan mata pelajaran:
+    // - Admin & Kepsek: semua mapel
+    // - Wali Kelas: seluruh mapel yang tidak memiliki guru mapel (tanpa terikat jadwal harian)
+    // - Guru Mapel: mapel yang diampu
     var allowedSubjects = subjects.filter(function(s) {
-        if (role === 'admin' || role === 'kepsek' || role === 'kepala sekolah' || !user.mapelAmpuan || user.mapelAmpuan === 'ALL') {
+        if (role === 'admin' || role === 'kepsek' || role === 'kepala sekolah') {
+            return true;
+        }
+        if (role === 'walikelas') {
+            var unassignedList = getMapelTanpaGuruMapel(subjects, usersList);
+            return unassignedList.some(function(us) {
+                return (us.id || us.name || us.nama) === (s.id || s.name || s.nama);
+            });
+        }
+        if (!user.mapelAmpuan || user.mapelAmpuan === 'ALL') {
             return true;
         }
         var sId = (s.id || '').toLowerCase();
@@ -356,13 +401,13 @@ window.renderMasterUsersTable = function() {
         var kAmpuan = u.kelasAmpuan || '-';
         var mAmpuan = u.mapelAmpuan || '-';
         var ampuanText = "Kelas: " + kAmpuan + " | Mapel: " + mAmpuan;
-        var safeNama = esc(u.nama || u.username);
-        var safeUsername = esc(u.username || (u.nama || '').toLowerCase().replace(/\s+/g, ''));
+        var safeNama = escAuth(u.nama || u.username);
+        var safeUsername = escAuth(u.username || (u.nama || '').toLowerCase().replace(/\s+/g, ''));
 
         tr.innerHTML =
             '<td class="p-2.5 font-bold text-slate-800">' + safeNama + '<div class="text-[10px] font-semibold text-slate-400">@' + safeUsername + '</div></td>' +
             '<td class="p-2.5 text-center">' + roleBadge + '</td>' +
-            '<td class="p-2.5 text-slate-600 font-medium text-[11px] truncate max-w-[140px]" title="' + esc(ampuanText) + '">' + esc(ampuanText) + '</td>' +
+            '<td class="p-2.5 text-slate-600 font-medium text-[11px] truncate max-w-[140px]" title="' + escAuth(ampuanText) + '">' + escAuth(ampuanText) + '</td>' +
             '<td class="p-2.5 text-center">' +
                 (u.role === 'admin'
                     ? '<span class="text-slate-300 text-[10px] font-bold">Utama</span>'
