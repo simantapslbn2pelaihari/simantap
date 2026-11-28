@@ -1,9 +1,9 @@
 // ==========================================================================
-// Modul Presensi Murid SIMPATIK SLBN 2 PELAIHARI
+// Modul Presensi Murid SIMANTAP SLBN 2 PELAIHARI
 // - Presensi Umum & Mapel Tanpa Guru Mapel (Tanpa Ikatan Jadwal Harian)
 // - Status Massal "Semua Hadir"
-// - Penyimpanan & Rekap per Tanggal
-// - Riwayat Presensi (Muat Ulang / Edit Sesi)
+// - Penyimpanan & Rekap per Tanggal (Dibatasi per Peran)
+// - Riwayat Presensi (Dibatasi per Peran & Muat Ulang / Edit Sesi)
 // ==========================================================================
 
 function escPresensi(val) {
@@ -25,6 +25,61 @@ function getMapelLabel(mapelVal) {
         return window.getSubjectName(mapelVal);
     }
     return mapelVal;
+}
+
+function parseAmpuanList(rawVal) {
+    if (!rawVal || String(rawVal).trim().toUpperCase() === 'ALL') {
+        return ['ALL'];
+    }
+    return String(rawVal)
+        .split(',')
+        .map(function(item) { return item.trim().toLowerCase(); })
+        .filter(Boolean);
+}
+
+function isKelasAllowedForUser(classId, allowedKelasList) {
+    if (!allowedKelasList || allowedKelasList.includes('ALL')) return true;
+    var cIdStr = String(classId || '').trim().toLowerCase();
+    var cNameStr = String(typeof window.getClassName === 'function' ? window.getClassName(classId) : classId).trim().toLowerCase();
+
+    return allowedKelasList.some(function(ak) {
+        return cIdStr === ak || cNameStr === ak || cNameStr.includes(ak) || ak.includes(cIdStr);
+    });
+}
+
+function isMapelAllowedForUser(mapelVal, allowedMapelList) {
+    if (!allowedMapelList || allowedMapelList.includes('ALL')) return true;
+    var mCode = String(mapelVal || '').trim().toLowerCase();
+    if (!mCode || mCode === 'harian') return false;
+
+    var mNameStr = String(getMapelLabel(mapelVal) || '').trim().toLowerCase();
+    return allowedMapelList.some(function(am) {
+        return mCode === am || mNameStr === am || mNameStr.includes(am) || am.includes(mCode);
+    });
+}
+
+function canViewRekapSession(parsed) {
+    if (!parsed) return false;
+    var user = (window.appState && window.appState.currentUser) ? window.appState.currentUser : null;
+    if (!user) return true;
+
+    var role = String(user.role || '').trim().toLowerCase();
+    if (role === 'admin' || role === 'kepsek' || role === 'kepala sekolah') {
+        return true;
+    }
+
+    var allowedKelas = parseAmpuanList(user.kelasAmpuan);
+    var allowedMapel = parseAmpuanList(user.mapelAmpuan);
+
+    if (role === 'walikelas') {
+        return isKelasAllowedForUser(parsed.classId, allowedKelas);
+    }
+
+    if (role === 'gurumapel' || role === 'guru mapel' || role === 'guru') {
+        return isMapelAllowedForUser(parsed.mapel, allowedMapel);
+    }
+
+    return isKelasAllowedForUser(parsed.classId, allowedKelas) && isMapelAllowedForUser(parsed.mapel, allowedMapel);
 }
 
 function ensurePresensiExtraUI() {
@@ -66,7 +121,7 @@ function ensurePresensiExtraUI() {
                 '</div>' +
                 '<div class="flex items-center gap-2">' +
                     '<label for="presensi-riwayat-filter-kelas" class="text-[11px] font-bold text-slate-600">Kelas:</label>' +
-                    '<select id="presensi-riwayat-filter-kelas" onchange="renderRiwayatPresensi()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white">' +
+                    '<select id="presensi-riwayat-filter-kelas" onchange="renderRekapPerTanggal(); renderRiwayatPresensi();" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white">' +
                         '<option value="ALL">Semua Kelas</option>' +
                     '</select>' +
                 '</div>' +
@@ -116,9 +171,19 @@ function syncRiwayatKelasFilterOptions() {
     if (!sel) return;
     var currentVal = sel.value || 'ALL';
     var classes = (window.appState && window.appState.classes) ? window.appState.classes : [];
+    var user = (window.appState && window.appState.currentUser) ? window.appState.currentUser : null;
+    var role = user ? String(user.role || '').trim().toLowerCase() : 'admin';
+    var allowedKelas = user ? parseAmpuanList(user.kelasAmpuan) : ['ALL'];
+
+    var visibleClasses = classes.filter(function(c) {
+        var cId = c.id || c.name || c.nama;
+        if (role === 'admin' || role === 'kepsek' || role === 'kepala sekolah') return true;
+        if (role === 'walikelas') return isKelasAllowedForUser(cId, allowedKelas);
+        return true;
+    });
 
     sel.innerHTML = '<option value="ALL">Semua Kelas</option>';
-    classes.forEach(function(c) {
+    visibleClasses.forEach(function(c) {
         var opt = document.createElement('option');
         opt.value = c.id || c.name || c.nama;
         opt.textContent = c.name || c.nama || c.id;
@@ -127,6 +192,8 @@ function syncRiwayatKelasFilterOptions() {
 
     if (Array.from(sel.options).some(function(o) { return o.value === currentVal; })) {
         sel.value = currentVal;
+    } else {
+        sel.value = 'ALL';
     }
 }
 
@@ -424,16 +491,24 @@ function renderRekapPerTanggal() {
     var filterKelas = filterKelasEl ? filterKelasEl.value : 'ALL';
     var records = (window.appState && window.appState.presensiRecords) ? window.appState.presensiRecords : {};
 
+    var user = (window.appState && window.appState.currentUser) ? window.appState.currentUser : null;
+    var role = user ? String(user.role || '').trim().toLowerCase() : 'admin';
+
     if (infoEl) {
+        var scopeText = 'Semua data';
+        if (role === 'walikelas') scopeText = 'Kelas yang diampu';
+        else if (role === 'gurumapel' || role === 'guru mapel' || role === 'guru') scopeText = 'Semua kelas · Mapel yang diampu';
+
         infoEl.textContent = selectedTgl
-            ? 'Rekap presensi untuk tanggal ' + selectedTgl + '.'
-            : 'Pilih tanggal untuk melihat rekap per tanggal.';
+            ? 'Rekap & riwayat presensi tanggal ' + selectedTgl + ' (' + scopeText + ').'
+            : 'Pilih tanggal untuk melihat rekap per tanggal (' + scopeText + ').';
     }
 
     var rows = [];
     Object.keys(records).forEach(function(key) {
         var parsed = parsePresensiSessionKey(key);
         if (!parsed) return;
+        if (!canViewRekapSession(parsed)) return;
         if (selectedTgl && parsed.tanggal !== selectedTgl) return;
         if (filterKelas && filterKelas !== 'ALL' && String(parsed.classId) !== String(filterKelas)) return;
 
@@ -449,7 +524,7 @@ function renderRekapPerTanggal() {
 
     tbody.innerHTML = '';
     if (rows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400 italic">Belum ada data rekap pada tanggal ini.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400 italic">Belum ada data rekap pada tanggal ini sesuai akses peran Anda.</td></tr>';
         return;
     }
 
@@ -480,6 +555,7 @@ function renderRiwayatPresensi() {
     Object.keys(records).forEach(function(key) {
         var parsed = parsePresensiSessionKey(key);
         if (!parsed) return;
+        if (!canViewRekapSession(parsed)) return;
         if (filterKelas && filterKelas !== 'ALL' && String(parsed.classId) !== String(filterKelas)) return;
 
         var studentsInClass = getStudentsForClass(parsed.classId);
@@ -501,7 +577,7 @@ function renderRiwayatPresensi() {
     tbody.innerHTML = '';
 
     if (recent.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-slate-400 italic">Belum ada riwayat presensi tersimpan.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-slate-400 italic">Belum ada riwayat presensi tersimpan sesuai akses peran Anda.</td></tr>';
         return;
     }
 
@@ -540,24 +616,11 @@ window.muatSesiPresensi = function(tanggal, classId, mapel) {
 
     loadPresensiTable();
     renderRekapPerTanggal();
+    renderRiwayatPresensi();
     if (typeof window.showToast === 'function') {
         window.showToast("Sesi presensi " + tanggal + " dimuat.");
     }
 };
-
-function updatePresensiSummary(hadirCount, sakitCount, izinCount, alpaCount, totalCount) {
-    var elHadir = document.getElementById('summary-hadir');
-    var elSakit = document.getElementById('summary-sakit');
-    var elIzin  = document.getElementById('summary-izin');
-    var elAlpa  = document.getElementById('summary-alpa');
-    var elTotal = document.getElementById('summary-total');
-
-    if (elHadir) elHadir.innerText = hadirCount || 0;
-    if (elSakit) elSakit.innerText = sakitCount || 0;
-    if (elIzin)  elIzin.innerText  = izinCount || 0;
-    if (elAlpa)  elAlpa.innerText  = alpaCount || 0;
-    if (elTotal) elTotal.innerText = totalCount || 0;
-}
 
 function handleSavePresensi(e) {
     if (e && typeof e.preventDefault === 'function') {
