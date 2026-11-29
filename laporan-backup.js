@@ -4,6 +4,9 @@
 // ==========================================================================
 
 (function () {
+    var DEFAULT_KEPSEK_NAMA = 'Maisyanti Disi Fatimah, S.Pd.I., M.Pd';
+    var DEFAULT_KEPSEK_NIP = '198305142006042018';
+
     function escLaporan(val) {
         return typeof window.escapeHtml === 'function' ? window.escapeHtml(val) : String(val || '');
     }
@@ -304,15 +307,18 @@
     }
 
     function buildSignatureBlockHtml(tanggalCetak) {
-        var kepsekNama = 'Maisyanti Disi Fatimah, S.Pd.I., M.Pd';
+        var kepsekNama = DEFAULT_KEPSEK_NAMA;
+        var kepsekNip = DEFAULT_KEPSEK_NIP;
+
         var users = (window.appState && Array.isArray(window.appState.users)) ? window.appState.users : [];
         var kepsekUser = users.find(function (u) {
             if (!u) return false;
             var r = String(u.role || '').toLowerCase();
             return r === 'kepsek' || r === 'kepala sekolah';
         });
-        if (kepsekUser && kepsekUser.nama) {
-            kepsekNama = kepsekUser.nama;
+        if (kepsekUser) {
+            if (kepsekUser.nama) kepsekNama = kepsekUser.nama;
+            if (kepsekUser.nip) kepsekNip = kepsekUser.nip;
         }
 
         return (
@@ -322,6 +328,7 @@
                     '<div>Mengetahui,</div>' +
                     '<div style="font-weight:700;margin-bottom:54px;">Kepala SLBN 2 Pelaihari</div>' +
                     '<div style="font-weight:700;text-decoration:underline;">' + escLaporan(kepsekNama) + '</div>' +
+                    '<div style="margin-top:2px;">NIP. ' + escLaporan(kepsekNip) + '</div>' +
                 '</div>' +
             '</div>'
         );
