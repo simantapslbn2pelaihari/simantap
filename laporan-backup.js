@@ -29,7 +29,7 @@
         return '';
     }
 
-    function buildKopHeaderHtml(periodeLabel, kelasLabel, orientLabel, tanggalCetak) {
+    function buildKopHeaderHtml(periodeLabel, kelasLabel, tanggalCetak) {
         var logoSrc = getWebLogoSrc();
         var logoHtml = logoSrc
             ? '<img src="' + escLaporan(logoSrc) + '" alt="Logo SIMANTAP SLBN 2 Pelaihari" style="width:54px;height:54px;object-fit:contain;border-radius:8px;border:1px solid #cbd5e1;padding:3px;background:#fff;flex-shrink:0;">'
@@ -41,7 +41,7 @@
                 '<div style="flex:1;text-align:center;">' +
                     '<div style="font-size:14px;font-weight:800;letter-spacing:0.5px;">PEMERINTAH PROVINSI KALIMANTAN SELATAN</div>' +
                     '<div style="font-size:16px;font-weight:800;letter-spacing:0.4px;">SLB NEGERI 2 PELAIHARI · SIMANTAP</div>' +
-                    '<div style="font-size:11px;color:#475569;margin-top:2px;">Periode: <strong>' + escLaporan(periodeLabel) + '</strong> · Kelas: <strong>' + escLaporan(kelasLabel) + escLaporan(orientLabel) + '</strong> · Dicetak: ' + escLaporan(tanggalCetak) + '</div>' +
+                    '<div style="font-size:11px;color:#475569;margin-top:2px;">Periode: <strong>' + escLaporan(periodeLabel) + '</strong> · Kelas: <strong>' + escLaporan(kelasLabel) + '</strong> · Dicetak: ' + escLaporan(tanggalCetak) + '</div>' +
                 '</div>' +
                 '<div style="width:54px;flex-shrink:0;"></div>' +
             '</div>'
@@ -347,14 +347,12 @@
             ? 'Semua Kelas'
             : (typeof window.getClassName === 'function' ? window.getClassName(filters.kelas) : filters.kelas);
 
-        var orientLabel = filters.orientation === 'landscape' ? 'Landscape' : 'Portrait';
-
         var bodyHtml = buildPresensiPrintHtml(filters);
         if (tipe === 'jurnal') bodyHtml = buildJurnalPrintHtml(filters);
         else if (tipe === 'evaluasi') bodyHtml = buildEvaluasiPrintHtml(filters);
 
         area.innerHTML =
-            buildKopHeaderHtml(periodeLabel, kelasLabel, orientLabel, tanggalCetak) +
+            buildKopHeaderHtml(periodeLabel, kelasLabel, tanggalCetak) +
             bodyHtml +
             buildSignatureBlockHtml(tanggalCetak);
 
