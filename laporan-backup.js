@@ -41,7 +41,7 @@
                 '<div style="flex:1;text-align:center;">' +
                     '<div style="font-size:14px;font-weight:800;letter-spacing:0.5px;">PEMERINTAH PROVINSI KALIMANTAN SELATAN</div>' +
                     '<div style="font-size:16px;font-weight:800;letter-spacing:0.4px;">SLB NEGERI 2 PELAIHARI · SIMANTAP</div>' +
-                    '<div style="font-size:11px;color:#475569;margin-top:2px;">Periode: <strong>' + escLaporan(periodeLabel) + '</strong> · Kelas: <strong>' + escLaporan(kelasLabel) + '</strong> · Orientasi: <strong>' + escLaporan(orientLabel) + '</strong> · Dicetak: ' + escLaporan(tanggalCetak) + '</div>' +
+                    '<div style="font-size:11px;color:#475569;margin-top:2px;">Periode: <strong>' + escLaporan(periodeLabel) + '</strong> · Kelas: <strong>' + escLaporan(kelasLabel) + escLaporan(orientLabel) + '</strong> · Dicetak: ' + escLaporan(tanggalCetak) + '</div>' +
                 '</div>' +
                 '<div style="width:54px;flex-shrink:0;"></div>' +
             '</div>'
