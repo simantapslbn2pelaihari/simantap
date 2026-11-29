@@ -103,18 +103,25 @@
     }
 
     function resolveMapelLabel(rawMapel) {
-        if (!rawMapel) return 'Presensi Umum';
+        if (!rawMapel) return 'Absen Harian';
         var cleaned = String(rawMapel).trim();
         var upper = cleaned.toUpperCase();
 
-        if (upper === 'HARIAN' || upper === 'UMUM' || upper === 'PRESENSI_UMUM' || upper === 'PRESENSI UMUM') {
-            return 'Presensi Umum';
+        if (
+            upper === 'HARIAN' ||
+            upper === 'UMUM' ||
+            upper === 'PRESENSI_UMUM' ||
+            upper === 'PRESENSI UMUM' ||
+            upper === 'ABSEN_HARIAN' ||
+            upper === 'ABSEN HARIAN'
+        ) {
+            return 'Absen Harian';
         }
 
         var hasHarianSuffix = /_HARIAN$/i.test(cleaned);
         var core = cleaned.replace(/_HARIAN$/i, '').trim();
         if (!core || core.toUpperCase() === 'HARIAN') {
-            return 'Presensi Umum';
+            return 'Absen Harian';
         }
 
         var mExtractedMatch = core.match(/(m_[A-Za-z0-9-]+)/i);
@@ -154,10 +161,10 @@
         }
 
         if (resolvedName) {
-            return hasHarianSuffix ? (resolvedName + ' · Presensi Umum') : resolvedName;
+            return hasHarianSuffix ? (resolvedName + ' · Absen Harian') : resolvedName;
         }
 
-        return hasHarianSuffix ? 'Presensi Umum' : targetCode;
+        return hasHarianSuffix ? 'Absen Harian' : targetCode;
     }
 
     function getWebLogoSrc() {
