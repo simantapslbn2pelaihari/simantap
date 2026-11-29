@@ -29,7 +29,6 @@
         var tanggal = dateMatch[1];
         var remainder = dateMatch[2];
 
-        // 1. Cek kecocokan langsung dengan daftar kelas di appState (diurutkan dari terpanjang)
         var classes = (window.appState && Array.isArray(window.appState.classes)) ? window.appState.classes : [];
         var classCandidates = [];
         classes.forEach(function (c) {
@@ -53,7 +52,6 @@
             }
         }
 
-        // 2. Deteksi pola kelas berawalan c_ (misalnya c_1700000000000_m_1700000001000_HARIAN atau c_1700000000000_HARIAN)
         var cMatch = remainder.match(/^(c_[A-Za-z0-9-]+)_(.+)$/i);
         if (cMatch) {
             return {
@@ -63,7 +61,6 @@
             };
         }
 
-        // 3. Fallback pemisahan segmen
         var segs = remainder.split('_');
         return {
             tanggal: tanggal,
@@ -120,7 +117,6 @@
             return 'Presensi Umum';
         }
 
-        // Jika terdapat pola m_... di dalam string (misalnya sesuatu_m_123 atau m_123)
         var mExtractedMatch = core.match(/(m_[A-Za-z0-9-]+)/i);
         var targetCode = mExtractedMatch ? mExtractedMatch[1] : core;
         var targetLower = targetCode.toLowerCase();
@@ -471,7 +467,7 @@
         if (kepsekUser) {
             if (kepsekUser.nama) kepsekNama = kepsekUser.nama;
             if (kepsekUser.nip) kepsekNip = kepsekUser.nip;
-        }[span_0](start_span)[span_0](end_span)
+        }
 
         return (
             '<div class="print-avoid-break" style="margin-top:28px;display:flex;justify-content:flex-end;font-size:11px;">' +
@@ -487,44 +483,48 @@
     }
 
     window.cetakLaporanSimpatik = function (jenisLaporan) {
-        var tipe = jenisLaporan || 'presensi';
-        var filters = getPrintFilters();
-        var area = ensurePrintArea();
+        try {
+            var tipe = jenisLaporan || 'presensi';
+            var filters = getPrintFilters();
+            var area = ensurePrintArea();
 
-        var tanggalCetak = new Date().toLocaleDateString('id-ID', {
-            day: '2-digit',
-            month: 'long',
-            year: 'numeric'
-        });
+            var tanggalCetak = new Date().toLocaleDateString('id-ID', {
+                day: '2-digit',
+                month: 'long',
+                year: 'numeric'
+            });
 
-        var periodeLabel = 'Semua Tanggal';
-        if (filters.tglDari && filters.tglSampai) periodeLabel = filters.tglDari + ' s.d. ' + filters.tglSampai;
-        else if (filters.tglDari) periodeLabel = 'Mulai ' + filters.tglDari;
-        else if (filters.tglSampai) periodeLabel = 'Sampai ' + filters.tglSampai;
+            var periodeLabel = 'Semua Tanggal';
+            if (filters.tglDari && filters.tglSampai) periodeLabel = filters.tglDari + ' s.d. ' + filters.tglSampai;
+            else if (filters.tglDari) periodeLabel = 'Mulai ' + filters.tglDari;
+            else if (filters.tglSampai) periodeLabel = 'Sampai ' + filters.tglSampai;
 
-        var kelasLabel = filters.kelas === 'ALL'
-            ? 'Semua Kelas'
-            : resolveKelasLabel(filters.kelas);
+            var kelasLabel = filters.kelas === 'ALL'
+                ? 'Semua Kelas'
+                : resolveKelasLabel(filters.kelas);
 
-        var bodyHtml = buildPresensiPrintHtml(filters);
-        if (tipe === 'jurnal') bodyHtml = buildJurnalPrintHtml(filters);
-        else if (tipe === 'evaluasi') bodyHtml = buildEvaluasiPrintHtml(filters);
+            var bodyHtml = buildPresensiPrintHtml(filters);
+            if (tipe === 'jurnal') bodyHtml = buildJurnalPrintHtml(filters);
+            else if (tipe === 'evaluasi') bodyHtml = buildEvaluasiPrintHtml(filters);
 
-        area.innerHTML =
-            buildKopHeaderHtml(periodeLabel, kelasLabel, tanggalCetak) +
-            bodyHtml +
-            buildSignatureBlockHtml(tanggalCetak);
+            area.innerHTML =
+                buildKopHeaderHtml(periodeLabel, kelasLabel, tanggalCetak) +
+                bodyHtml +
+                buildSignatureBlockHtml(tanggalCetak);
 
-        applyPrintOrientation(filters.orientation);
-        area.classList.remove('hidden');
+            applyPrintOrientation(filters.orientation);
+            area.classList.remove('hidden');
 
-        setTimeout(function () {
-            window.print();
             setTimeout(function () {
-                area.classList.add('hidden');
-                clearPrintOrientation();
-            }, 350);
-        }, 120);
+                window.print();
+                setTimeout(function () {
+                    area.classList.add('hidden');
+                    clearPrintOrientation();
+                }, 350);
+            }, 120);
+        } catch (err) {
+            alert('Terjadi kesalahan saat menyiapkan cetak laporan: ' + (err && err.message ? err.message : err));
+        }
     };
 
     window.downloadBackupSimpatik = function () {
