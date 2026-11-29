@@ -11,80 +11,133 @@
         return typeof window.escapeHtml === 'function' ? window.escapeHtml(val) : String(val || '');
     }
 
-    function resolveKelasLabel(rawKelas) {
-        if (!rawKelas) return '-';
-        var val = String(rawKelas).trim();
+    function parsePresensiKeyParts(key) {
+        var raw = String(key || '').trim();
+        if (!raw) return null;
 
-        var fnCandidates = [
-            window.getClassName,
-            window.getNamaKelas,
-            window.resolveClassName,
-            window.formatClassName
-        ];
-        for (var i = 0; i < fnCandidates.length; i++) {
-            if (typeof fnCandidates[i] === 'function') {
-                var res = fnCandidates[i](val);
-                if (res && String(res).trim() && String(res).trim() !== val) {
-                    return String(res).trim();
-                }
-                if (res && String(res).trim().length > 1) {
-                    return String(res).trim();
-                }
+        var dateMatch = raw.match(/^(\d{4}-\d{2}-\d{2})_(.+)$/);
+        if (!dateMatch) {
+            var partsFallback = raw.split('_');
+            if (partsFallback.length < 3) return null;
+            return {
+                tanggal: partsFallback[0] || '-',
+                classId: partsFallback[1] || '-',
+                mapelCode: partsFallback.slice(2).join('_') || 'HARIAN'
+            };
+        }
+
+        var tanggal = dateMatch[1];
+        var remainder = dateMatch[2];
+
+        var classes = (window.appState && Array.isArray(window.appState.classes)) ? window.appState.classes : [];
+        var matchedClassId = '';
+        var matchedRest = '';
+
+        // Urutkan ID kelas dari terpanjang agar prefix yang mirip tidak terpotong keliru
+        var classCandidates = [];
+        classes.forEach(function (c) {
+            if (!c) return;
+            [c.id, c.code, c.kode, c.classId, c.kelasId].forEach(function (cand) {
+                if (cand) classCandidates.push(String(cand).trim());
+            });
+        });
+        classCandidates.sort(function (a, b) { return b.length - a.length; });
+
+        var remLower = remainder.toLowerCase();
+        for (var i = 0; i < classCandidates.length; i++) {
+            var cid = classCandidates[i];
+            var prefix = cid.toLowerCase() + '_';
+            if (remLower.indexOf(prefix) === 0) {
+                matchedClassId = cid;
+                matchedRest = remainder.slice(cid.length + 1);
+                break;
             }
         }
 
-        var classes = (window.appState && Array.isArray(window.appState.classes)) ? window.appState.classes : [];
+        if (!matchedClassId) {
+            var segs = remainder.split('_');
+            matchedClassId = segs[0] || '-';
+            matchedRest = segs.slice(1).join('_') || 'HARIAN';
+        }
+
+        return {
+            tanggal: tanggal,
+            classId: matchedClassId,
+            mapelCode: matchedRest || 'HARIAN'
+        };
+    }
+
+    function resolveKelasLabel(rawKelas) {
+        if (!rawKelas) return '-';
+        var val = String(rawKelas).trim();
         var lower = val.toLowerCase();
+
+        var classes = (window.appState && Array.isArray(window.appState.classes)) ? window.appState.classes : [];
         var found = classes.find(function (c) {
             if (!c) return false;
-            var id = String(c.id || c.code || c.kode || '').trim().toLowerCase();
-            var nama = String(c.name || c.nama || c.namaKelas || c.kelas || '').trim().toLowerCase();
-            return id === lower || nama === lower;
+            var candidates = [c.id, c.code, c.kode, c.classId, c.kelasId]
+                .filter(Boolean)
+                .map(function (x) { return String(x).trim().toLowerCase(); });
+            return candidates.indexOf(lower) !== -1;
         });
 
         if (found) {
-            return String(found.name || found.nama || found.namaKelas || found.kelas || val).trim();
+            return String(found.name || found.nama || found.namaKelas || found.kelas || found.label || val).trim();
         }
+
+        if (typeof window.getClassName === 'function') {
+            var fnRes = window.getClassName(val);
+            if (fnRes && String(fnRes).trim() && String(fnRes).trim().toLowerCase() !== lower) {
+                return String(fnRes).trim();
+            }
+        }
+
         return val;
     }
 
     function resolveMapelLabel(rawMapel) {
-        if (!rawMapel || String(rawMapel).toUpperCase() === 'HARIAN') {
+        if (!rawMapel) return 'Presensi Umum';
+        var cleaned = String(rawMapel).trim();
+        var upper = cleaned.toUpperCase();
+
+        if (upper === 'HARIAN' || upper === 'UMUM' || upper === 'PRESENSI_UMUM' || upper === 'PRESENSI UMUM') {
             return 'Presensi Umum';
         }
-        var val = String(rawMapel).trim();
 
-        var fnCandidates = [
-            window.getSubjectName,
-            window.getNamaMapel,
-            window.resolveSubjectName,
-            window.formatSubjectName
-        ];
-        for (var i = 0; i < fnCandidates.length; i++) {
-            if (typeof fnCandidates[i] === 'function') {
-                var res = fnCandidates[i](val);
-                if (res && String(res).trim() && String(res).trim() !== val) {
-                    return String(res).trim();
-                }
-                if (res && String(res).trim().length > 2 && !/^[A-Z0-9_-]{2,6}$/.test(String(res).trim())) {
-                    return String(res).trim();
-                }
-            }
+        var hasHarianSuffix = /_HARIAN$/i.test(cleaned);
+        var baseCode = cleaned.replace(/_HARIAN$/i, '').trim();
+        if (!baseCode || baseCode.toUpperCase() === 'HARIAN') {
+            return 'Presensi Umum';
         }
 
         var subjects = (window.appState && Array.isArray(window.appState.subjects)) ? window.appState.subjects : [];
-        var lower = val.toLowerCase();
+        var lookupKeys = [cleaned.toLowerCase(), baseCode.toLowerCase()];
+
         var found = subjects.find(function (s) {
             if (!s) return false;
-            var id = String(s.id || s.code || s.kode || s.mapelId || '').trim().toLowerCase();
-            var nama = String(s.name || s.nama || s.namaMapel || s.mapel || '').trim().toLowerCase();
-            return id === lower || nama === lower;
+            var ids = [s.id, s.code, s.kode, s.mapelId, s.subjectId]
+                .filter(Boolean)
+                .map(function (x) { return String(x).trim().toLowerCase(); });
+            return ids.some(function (id) { return lookupKeys.indexOf(id) !== -1; });
         });
 
+        var resolvedName = '';
         if (found) {
-            return String(found.name || found.nama || found.namaMapel || found.mapel || val).trim();
+            resolvedName = String(found.name || found.nama || found.namaMapel || found.mapel || found.label || '').trim();
         }
-        return val;
+
+        if (!resolvedName && typeof window.getSubjectName === 'function') {
+            var fnRes = window.getSubjectName(baseCode);
+            if (fnRes && String(fnRes).trim() && String(fnRes).trim().toLowerCase() !== baseCode.toLowerCase()) {
+                resolvedName = String(fnRes).trim();
+            }
+        }
+
+        if (resolvedName) {
+            return hasHarianSuffix ? (resolvedName + ' · Presensi Umum') : resolvedName;
+        }
+
+        return hasHarianSuffix ? 'Presensi Umum' : baseCode;
     }
 
     function getWebLogoSrc() {
@@ -207,11 +260,12 @@
         var no = 0;
 
         keys.forEach(function (k) {
-            var parts = String(k).split('_');
-            if (parts.length < 3) return;
-            var tgl = parts[0] || '-';
-            var classId = parts[1] || '-';
-            var mapelCode = parts.slice(2).join('_') || 'HARIAN';
+            var parsed = parsePresensiKeyParts(k);
+            if (!parsed) return;
+
+            var tgl = parsed.tanggal;
+            var classId = parsed.classId;
+            var mapelCode = parsed.mapelCode;
 
             if (!matchDateAndClass(tgl, classId, filters)) return;
 
