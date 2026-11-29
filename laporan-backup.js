@@ -1,10 +1,51 @@
 // ==========================================================================
-// CETAK LAPORAN TERSEMPURNA & BACKUP/RESTORE DATA - SIMANTAP SLBN 2 PELAIHARI
+// CETAK LAPORAN TERSEMPURNA (PORTRAIT/LANDSCAPE) & BACKUP/RESTORE DATA
+// SIMANTAP SLBN 2 PELAIHARI
 // ==========================================================================
 
 (function () {
     function escLaporan(val) {
         return typeof window.escapeHtml === 'function' ? window.escapeHtml(val) : String(val || '');
+    }
+
+    function getWebLogoSrc() {
+        var imgSelectors = [
+            '#screen-app img[src]',
+            '#sidebar-nav img[src]',
+            'header img[src]',
+            '#screen-login img[src]',
+            'img[src]'
+        ];
+
+        for (var i = 0; i < imgSelectors.length; i++) {
+            var el = document.querySelector(imgSelectors[i]);
+            if (el && el.getAttribute('src')) {
+                var src = el.getAttribute('src').trim();
+                if (src && !src.startsWith('javascript:')) {
+                    return src;
+                }
+            }
+        }
+        return '';
+    }
+
+    function buildKopHeaderHtml(periodeLabel, kelasLabel, orientLabel, tanggalCetak) {
+        var logoSrc = getWebLogoSrc();
+        var logoHtml = logoSrc
+            ? '<img src="' + escLaporan(logoSrc) + '" alt="Logo SIMANTAP SLBN 2 Pelaihari" style="width:54px;height:54px;object-fit:contain;border-radius:8px;border:1px solid #cbd5e1;padding:3px;background:#fff;flex-shrink:0;">'
+            : '<div style="width:54px;height:54px;border-radius:8px;border:1.5px solid #0f172a;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;background:#f8fafc;flex-shrink:0;">SLBN2</div>';
+
+        return (
+            '<div style="border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:10px;display:flex;align-items:center;gap:12px;">' +
+                logoHtml +
+                '<div style="flex:1;text-align:center;">' +
+                    '<div style="font-size:14px;font-weight:800;letter-spacing:0.5px;">PEMERINTAH PROVINSI KALIMANTAN SELATAN</div>' +
+                    '<div style="font-size:16px;font-weight:800;letter-spacing:0.4px;">SLB NEGERI 2 PELAIHARI · SIMANTAP</div>' +
+                    '<div style="font-size:11px;color:#475569;margin-top:2px;">Periode: <strong>' + escLaporan(periodeLabel) + '</strong> · Kelas: <strong>' + escLaporan(kelasLabel) + '</strong> · Orientasi: <strong>' + escLaporan(orientLabel) + '</strong> · Dicetak: ' + escLaporan(tanggalCetak) + '</div>' +
+                '</div>' +
+                '<div style="width:54px;flex-shrink:0;"></div>' +
+            '</div>'
+        );
     }
 
     function ensurePrintStyle() {
@@ -14,12 +55,28 @@
         style.textContent =
             '@media print {' +
                 'body > *:not(#simpatik-print-report-area) { display: none !important; }' +
-                '#simpatik-print-report-area { display: block !important; position: static !important; width: 100% !important; margin: 0 !important; padding: 16px !important; background: #fff !important; color: #0f172a !important; }' +
+                '#simpatik-print-report-area { display: block !important; position: static !important; width: 100% !important; margin: 0 !important; padding: 14px !important; background: #fff !important; color: #0f172a !important; }' +
                 'table { width: 100% !important; border-collapse: collapse !important; }' +
                 'tr, .print-avoid-break { break-inside: avoid !important; page-break-inside: avoid !important; }' +
                 'thead { display: table-header-group !important; }' +
             '}';
         document.head.appendChild(style);
+    }
+
+    function applyPrintOrientation(orientation) {
+        var mode = (String(orientation || 'portrait').toLowerCase() === 'landscape') ? 'landscape' : 'portrait';
+        var pageStyle = document.getElementById('simpatik-print-page-size');
+        if (!pageStyle) {
+            pageStyle = document.createElement('style');
+            pageStyle.id = 'simpatik-print-page-size';
+            document.head.appendChild(pageStyle);
+        }
+        pageStyle.textContent = '@media print { @page { size: ' + mode + '; margin: 10mm; } }';
+    }
+
+    function clearPrintOrientation() {
+        var pageStyle = document.getElementById('simpatik-print-page-size');
+        if (pageStyle) pageStyle.textContent = '';
     }
 
     function ensurePrintArea() {
@@ -38,10 +95,12 @@
         var tglDari = document.getElementById('cetak-filter-tgl-dari');
         var tglSampai = document.getElementById('cetak-filter-tgl-sampai');
         var kelasSel = document.getElementById('cetak-filter-kelas');
+        var orientSel = document.getElementById('cetak-filter-orientasi');
         return {
             tglDari: tglDari && tglDari.value ? tglDari.value : '',
             tglSampai: tglSampai && tglSampai.value ? tglSampai.value : '',
-            kelas: kelasSel && kelasSel.value ? kelasSel.value : 'ALL'
+            kelas: kelasSel && kelasSel.value ? kelasSel.value : 'ALL',
+            orientation: orientSel && orientSel.value ? orientSel.value : 'portrait'
         };
     }
 
@@ -244,7 +303,7 @@
         );
     }
 
-    function buildSignatureBlockHtml(dicetakOleh, tanggalCetak) {
+    function buildSignatureBlockHtml(tanggalCetak) {
         var kepsekNama = 'Maisyanti Disi Fatimah, S.Pd.I., M.Pd';
         var users = (window.appState && Array.isArray(window.appState.users)) ? window.appState.users : [];
         var kepsekUser = users.find(function (u) {
@@ -257,16 +316,12 @@
         }
 
         return (
-            '<div class="print-avoid-break" style="margin-top:28px;display:flex;justify-content:space-between;gap:24px;font-size:11px;">' +
+            '<div class="print-avoid-break" style="margin-top:28px;display:flex;justify-content:flex-end;font-size:11px;">' +
                 '<div style="width:45%;text-align:center;">' +
+                    '<div>Pelaihari, ' + escLaporan(tanggalCetak) + '</div>' +
                     '<div>Mengetahui,</div>' +
                     '<div style="font-weight:700;margin-bottom:54px;">Kepala SLBN 2 Pelaihari</div>' +
                     '<div style="font-weight:700;text-decoration:underline;">' + escLaporan(kepsekNama) + '</div>' +
-                '</div>' +
-                '<div style="width:45%;text-align:center;">' +
-                    '<div>Pelaihari, ' + escLaporan(tanggalCetak) + '</div>' +
-                    '<div style="font-weight:700;margin-bottom:54px;">Petugas / Pelapor</div>' +
-                    '<div style="font-weight:700;text-decoration:underline;">' + escLaporan(dicetakOleh) + '</div>' +
                 '</div>' +
             '</div>'
         );
@@ -276,10 +331,6 @@
         var tipe = jenisLaporan || 'presensi';
         var filters = getPrintFilters();
         var area = ensurePrintArea();
-
-        var dicetakOleh = (window.appState && window.appState.currentUser)
-            ? (window.appState.currentUser.nama || window.appState.currentUser.username || 'Administrator')
-            : 'Administrator';
 
         var tanggalCetak = new Date().toLocaleDateString('id-ID', {
             day: '2-digit',
@@ -296,24 +347,25 @@
             ? 'Semua Kelas'
             : (typeof window.getClassName === 'function' ? window.getClassName(filters.kelas) : filters.kelas);
 
+        var orientLabel = filters.orientation === 'landscape' ? 'Landscape' : 'Portrait';
+
         var bodyHtml = buildPresensiPrintHtml(filters);
         if (tipe === 'jurnal') bodyHtml = buildJurnalPrintHtml(filters);
         else if (tipe === 'evaluasi') bodyHtml = buildEvaluasiPrintHtml(filters);
 
         area.innerHTML =
-            '<div style="border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:10px;text-align:center;">' +
-                '<div style="font-size:15px;font-weight:800;letter-spacing:0.5px;">PEMERINTAH PROVINSI KALIMANTAN SELATAN</div>' +
-                '<div style="font-size:16px;font-weight:800;letter-spacing:0.4px;">SLB NEGERI 2 PELAIHARI · SIMANTAP</div>' +
-                '<div style="font-size:11px;color:#475569;margin-top:2px;">Periode: <strong>' + escLaporan(periodeLabel) + '</strong> · Kelas: <strong>' + escLaporan(kelasLabel) + '</strong> · Dicetak: ' + escLaporan(tanggalCetak) + '</div>' +
-            '</div>' +
+            buildKopHeaderHtml(periodeLabel, kelasLabel, orientLabel, tanggalCetak) +
             bodyHtml +
-            buildSignatureBlockHtml(dicetakOleh, tanggalCetak);
+            buildSignatureBlockHtml(tanggalCetak);
 
+        applyPrintOrientation(filters.orientation);
         area.classList.remove('hidden');
+
         setTimeout(function () {
             window.print();
             setTimeout(function () {
                 area.classList.add('hidden');
+                clearPrintOrientation();
             }, 350);
         }, 120);
     };
@@ -322,7 +374,7 @@
         if (!window.appState) return;
         var payload = {
             app: 'SIMANTAP SLBN 2 PELAIHARI',
-            version: 'fase-3-cetak-sempurna',
+            version: 'fase-3-cetak-landscape',
             exportedAt: new Date().toISOString(),
             data: {
                 users: window.appState.users || [],
@@ -443,7 +495,7 @@
                         '<h3 class="font-bold text-xs text-slate-800 uppercase tracking-wider flex items-center gap-2">' +
                             '<i class="fa-solid fa-print text-indigo-600"></i> Cetak Laporan & Backup Data' +
                         '</h3>' +
-                        '<p class="text-[11px] text-slate-500 mt-0.5">Filter tanggal & kelas sebelum mencetak, atau unduh/pulihkan cadangan JSON.</p>' +
+                        '<p class="text-[11px] text-slate-500 mt-0.5">Atur tanggal, kelas, dan orientasi cetak sebelum mencetak, atau unduh/pulihkan cadangan JSON.</p>' +
                     '</div>' +
                     '<div class="flex flex-wrap items-center gap-2">' +
                         '<button type="button" onclick="window.downloadBackupSimpatik()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer transition">Backup JSON</button>' +
@@ -453,7 +505,7 @@
                         '</label>' +
                     '</div>' +
                 '</div>' +
-                '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">' +
+                '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">' +
                     '<div>' +
                         '<label for="cetak-filter-tgl-dari" class="block text-[11px] font-bold text-slate-600 mb-1">Dari Tanggal</label>' +
                         '<input id="cetak-filter-tgl-dari" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white">' +
@@ -466,6 +518,13 @@
                         '<label for="cetak-filter-kelas" class="block text-[11px] font-bold text-slate-600 mb-1">Filter Kelas</label>' +
                         '<select id="cetak-filter-kelas" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white">' +
                             '<option value="ALL">Semua Kelas</option>' +
+                        '</select>' +
+                    '</div>' +
+                    '<div>' +
+                        '<label for="cetak-filter-orientasi" class="block text-[11px] font-bold text-slate-600 mb-1">Orientasi Cetak</label>' +
+                        '<select id="cetak-filter-orientasi" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white">' +
+                            '<option value="portrait">Portrait (Tegak)</option>' +
+                            '<option value="landscape">Landscape (Mendatar)</option>' +
                         '</select>' +
                     '</div>' +
                 '</div>' +
