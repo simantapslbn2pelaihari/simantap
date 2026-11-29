@@ -11,6 +11,82 @@
         return typeof window.escapeHtml === 'function' ? window.escapeHtml(val) : String(val || '');
     }
 
+    function resolveKelasLabel(rawKelas) {
+        if (!rawKelas) return '-';
+        var val = String(rawKelas).trim();
+
+        var fnCandidates = [
+            window.getClassName,
+            window.getNamaKelas,
+            window.resolveClassName,
+            window.formatClassName
+        ];
+        for (var i = 0; i < fnCandidates.length; i++) {
+            if (typeof fnCandidates[i] === 'function') {
+                var res = fnCandidates[i](val);
+                if (res && String(res).trim() && String(res).trim() !== val) {
+                    return String(res).trim();
+                }
+                if (res && String(res).trim().length > 1) {
+                    return String(res).trim();
+                }
+            }
+        }
+
+        var classes = (window.appState && Array.isArray(window.appState.classes)) ? window.appState.classes : [];
+        var lower = val.toLowerCase();
+        var found = classes.find(function (c) {
+            if (!c) return false;
+            var id = String(c.id || c.code || c.kode || '').trim().toLowerCase();
+            var nama = String(c.name || c.nama || c.namaKelas || c.kelas || '').trim().toLowerCase();
+            return id === lower || nama === lower;
+        });
+
+        if (found) {
+            return String(found.name || found.nama || found.namaKelas || found.kelas || val).trim();
+        }
+        return val;
+    }
+
+    function resolveMapelLabel(rawMapel) {
+        if (!rawMapel || String(rawMapel).toUpperCase() === 'HARIAN') {
+            return 'Presensi Umum';
+        }
+        var val = String(rawMapel).trim();
+
+        var fnCandidates = [
+            window.getSubjectName,
+            window.getNamaMapel,
+            window.resolveSubjectName,
+            window.formatSubjectName
+        ];
+        for (var i = 0; i < fnCandidates.length; i++) {
+            if (typeof fnCandidates[i] === 'function') {
+                var res = fnCandidates[i](val);
+                if (res && String(res).trim() && String(res).trim() !== val) {
+                    return String(res).trim();
+                }
+                if (res && String(res).trim().length > 2 && !/^[A-Z0-9_-]{2,6}$/.test(String(res).trim())) {
+                    return String(res).trim();
+                }
+            }
+        }
+
+        var subjects = (window.appState && Array.isArray(window.appState.subjects)) ? window.appState.subjects : [];
+        var lower = val.toLowerCase();
+        var found = subjects.find(function (s) {
+            if (!s) return false;
+            var id = String(s.id || s.code || s.kode || s.mapelId || '').trim().toLowerCase();
+            var nama = String(s.name || s.nama || s.namaMapel || s.mapel || '').trim().toLowerCase();
+            return id === lower || nama === lower;
+        });
+
+        if (found) {
+            return String(found.name || found.nama || found.namaMapel || found.mapel || val).trim();
+        }
+        return val;
+    }
+
     function getWebLogoSrc() {
         var imgSelectors = [
             '#screen-app img[src]',
@@ -115,7 +191,7 @@
         if (filters.kelas && filters.kelas !== 'ALL') {
             var target = String(filters.kelas).trim().toLowerCase();
             var cId = String(classId || '').trim().toLowerCase();
-            var cName = String(typeof window.getClassName === 'function' ? window.getClassName(classId) : classId).trim().toLowerCase();
+            var cName = resolveKelasLabel(classId).toLowerCase();
             if (cId !== target && cName !== target) return false;
         }
         return true;
@@ -140,10 +216,8 @@
             if (!matchDateAndClass(tgl, classId, filters)) return;
 
             no++;
-            var namaKelas = typeof window.getClassName === 'function' ? window.getClassName(classId) : classId;
-            var namaMapel = mapelCode === 'HARIAN'
-                ? 'Presensi Umum'
-                : (typeof window.getSubjectName === 'function' ? window.getSubjectName(mapelCode) : mapelCode);
+            var namaKelas = resolveKelasLabel(classId);
+            var namaMapel = resolveMapelLabel(mapelCode);
 
             var rec = records[k] || {};
             var h = 0, s = 0, iz = 0, a = 0;
@@ -229,8 +303,8 @@
             if (!matchDateAndClass(j.tanggal, classVal, filters)) return;
 
             no++;
-            var namaKelas = typeof window.getClassName === 'function' ? window.getClassName(classVal) : (classVal || '-');
-            var namaMapel = typeof window.getSubjectName === 'function' ? window.getSubjectName(j.mapel || j.subjectId) : (j.mapel || j.subjectId || '-');
+            var namaKelas = resolveKelasLabel(classVal);
+            var namaMapel = resolveMapelLabel(j.mapel || j.subjectId);
             var statusLabel = j.status || j.statusVerifikasi || 'Tercatat';
 
             rowsHtml +=
@@ -352,7 +426,7 @@
 
         var kelasLabel = filters.kelas === 'ALL'
             ? 'Semua Kelas'
-            : (typeof window.getClassName === 'function' ? window.getClassName(filters.kelas) : filters.kelas);
+            : resolveKelasLabel(filters.kelas);
 
         var bodyHtml = buildPresensiPrintHtml(filters);
         if (tipe === 'jurnal') bodyHtml = buildJurnalPrintHtml(filters);
