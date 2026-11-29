@@ -29,11 +29,8 @@
         var tanggal = dateMatch[1];
         var remainder = dateMatch[2];
 
+        // 1. Cek kecocokan langsung dengan daftar kelas di appState (diurutkan dari terpanjang)
         var classes = (window.appState && Array.isArray(window.appState.classes)) ? window.appState.classes : [];
-        var matchedClassId = '';
-        var matchedRest = '';
-
-        // Urutkan ID kelas dari terpanjang agar prefix yang mirip tidak terpotong keliru
         var classCandidates = [];
         classes.forEach(function (c) {
             if (!c) return;
@@ -48,22 +45,30 @@
             var cid = classCandidates[i];
             var prefix = cid.toLowerCase() + '_';
             if (remLower.indexOf(prefix) === 0) {
-                matchedClassId = cid;
-                matchedRest = remainder.slice(cid.length + 1);
-                break;
+                return {
+                    tanggal: tanggal,
+                    classId: cid,
+                    mapelCode: remainder.slice(cid.length + 1) || 'HARIAN'
+                };
             }
         }
 
-        if (!matchedClassId) {
-            var segs = remainder.split('_');
-            matchedClassId = segs[0] || '-';
-            matchedRest = segs.slice(1).join('_') || 'HARIAN';
+        // 2. Deteksi pola kelas berawalan c_ (misalnya c_1700000000000_m_1700000001000_HARIAN atau c_1700000000000_HARIAN)
+        var cMatch = remainder.match(/^(c_[A-Za-z0-9-]+)_(.+)$/i);
+        if (cMatch) {
+            return {
+                tanggal: tanggal,
+                classId: cMatch[1],
+                mapelCode: cMatch[2] || 'HARIAN'
+            };
         }
 
+        // 3. Fallback pemisahan segmen
+        var segs = remainder.split('_');
         return {
             tanggal: tanggal,
-            classId: matchedClassId,
-            mapelCode: matchedRest || 'HARIAN'
+            classId: segs[0] || '-',
+            mapelCode: segs.slice(1).join('_') || 'HARIAN'
         };
     }
 
@@ -71,6 +76,7 @@
         if (!rawKelas) return '-';
         var val = String(rawKelas).trim();
         var lower = val.toLowerCase();
+        var withoutCPrefix = lower.replace(/^c_/, '');
 
         var classes = (window.appState && Array.isArray(window.appState.classes)) ? window.appState.classes : [];
         var found = classes.find(function (c) {
@@ -78,11 +84,15 @@
             var candidates = [c.id, c.code, c.kode, c.classId, c.kelasId]
                 .filter(Boolean)
                 .map(function (x) { return String(x).trim().toLowerCase(); });
-            return candidates.indexOf(lower) !== -1;
+
+            return candidates.some(function (cand) {
+                return cand === lower || cand === withoutCPrefix || cand.replace(/^c_/, '') === withoutCPrefix;
+            });
         });
 
         if (found) {
-            return String(found.name || found.nama || found.namaKelas || found.kelas || found.label || val).trim();
+            var label = found.name || found.nama || found.namaKelas || found.kelas || found.label || found.title;
+            if (label) return String(label).trim();
         }
 
         if (typeof window.getClassName === 'function') {
@@ -105,30 +115,44 @@
         }
 
         var hasHarianSuffix = /_HARIAN$/i.test(cleaned);
-        var baseCode = cleaned.replace(/_HARIAN$/i, '').trim();
-        if (!baseCode || baseCode.toUpperCase() === 'HARIAN') {
+        var core = cleaned.replace(/_HARIAN$/i, '').trim();
+        if (!core || core.toUpperCase() === 'HARIAN') {
             return 'Presensi Umum';
         }
 
-        var subjects = (window.appState && Array.isArray(window.appState.subjects)) ? window.appState.subjects : [];
-        var lookupKeys = [cleaned.toLowerCase(), baseCode.toLowerCase()];
+        // Jika terdapat pola m_... di dalam string (misalnya sesuatu_m_123 atau m_123)
+        var mExtractedMatch = core.match(/(m_[A-Za-z0-9-]+)/i);
+        var targetCode = mExtractedMatch ? mExtractedMatch[1] : core;
+        var targetLower = targetCode.toLowerCase();
+        var withoutMPrefix = targetLower.replace(/^m_/, '');
 
+        var subjects = (window.appState && Array.isArray(window.appState.subjects)) ? window.appState.subjects : [];
         var found = subjects.find(function (s) {
             if (!s) return false;
             var ids = [s.id, s.code, s.kode, s.mapelId, s.subjectId]
                 .filter(Boolean)
                 .map(function (x) { return String(x).trim().toLowerCase(); });
-            return ids.some(function (id) { return lookupKeys.indexOf(id) !== -1; });
+
+            return ids.some(function (id) {
+                return (
+                    id === cleaned.toLowerCase() ||
+                    id === core.toLowerCase() ||
+                    id === targetLower ||
+                    id === withoutMPrefix ||
+                    id.replace(/^m_/, '') === withoutMPrefix
+                );
+            });
         });
 
         var resolvedName = '';
         if (found) {
-            resolvedName = String(found.name || found.nama || found.namaMapel || found.mapel || found.label || '').trim();
+            var sLabel = found.name || found.nama || found.namaMapel || found.mapel || found.label || found.title;
+            if (sLabel) resolvedName = String(sLabel).trim();
         }
 
         if (!resolvedName && typeof window.getSubjectName === 'function') {
-            var fnRes = window.getSubjectName(baseCode);
-            if (fnRes && String(fnRes).trim() && String(fnRes).trim().toLowerCase() !== baseCode.toLowerCase()) {
+            var fnRes = window.getSubjectName(targetCode);
+            if (fnRes && String(fnRes).trim() && String(fnRes).trim().toLowerCase() !== targetLower) {
                 resolvedName = String(fnRes).trim();
             }
         }
@@ -137,7 +161,7 @@
             return hasHarianSuffix ? (resolvedName + ' · Presensi Umum') : resolvedName;
         }
 
-        return hasHarianSuffix ? 'Presensi Umum' : baseCode;
+        return hasHarianSuffix ? 'Presensi Umum' : targetCode;
     }
 
     function getWebLogoSrc() {
@@ -447,7 +471,7 @@
         if (kepsekUser) {
             if (kepsekUser.nama) kepsekNama = kepsekUser.nama;
             if (kepsekUser.nip) kepsekNip = kepsekUser.nip;
-        }
+        }[span_0](start_span)[span_0](end_span)
 
         return (
             '<div class="print-avoid-break" style="margin-top:28px;display:flex;justify-content:flex-end;font-size:11px;">' +
